@@ -101,42 +101,44 @@
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
         const W = 900, H = 500;
-        let progress = 0;       // 0 ~ 1
+        let progress = 0;
         let animId = null;
         let isPlaying = false;
 
-        // 地球
         const earth = { x: 80, y: 380, r: 60 };
 
-        // 弹道控制点（钱学森弹道：多次跳跃）
         const pts = [
-            { x: 140, y: 340 },  // 发射
-            { x: 220, y: 200 },  // 第一次拉起
-            { x: 310, y: 280 },  // 下压
-            { x: 400, y: 170 },  // 第二次拉起
-            { x: 490, y: 260 },  // 下压
-            { x: 560, y: 140 },  // 第三次拉起
-            { x: 640, y: 230 },  // 下压
-            { x: 720, y: 120 },  // 最后一次拉起
-            { x: 820, y: 180 },  // 俯冲
-            { x: 870, y: 340 },  // 命中
+            { x: 140, y: 340 },
+            { x: 220, y: 200 },
+            { x: 310, y: 280 },
+            { x: 400, y: 170 },
+            { x: 490, y: 260 },
+            { x: 560, y: 140 },
+            { x: 640, y: 230 },
+            { x: 720, y: 120 },
+            { x: 820, y: 180 },
+            { x: 870, y: 340 },
         ];
 
-        // 在控制点之间插值生成平滑路径
+        const peakIndices = [];
+        for (let i = 1; i < pts.length - 1; i++) {
+            if (pts[i].y < pts[i-1].y && pts[i].y < pts[i+1].y) peakIndices.push(i);
+        }
+
         function buildPath() {
             const path = [];
             const steps = 200;
             for (let i = 0; i < pts.length - 1; i++) {
                 for (let s = 0; s < steps; s++) {
                     const t = s / steps;
-                    // 三次贝塞尔插值，让跳跃弧度更自然
                     const p0 = pts[i], p3 = pts[i + 1];
                     const midY = Math.min(p0.y, p3.y) - 50;
                     const p1 = { x: p0.x + (p3.x - p0.x) * 0.25, y: p0.y + (midY - p0.y) * 0.6 };
                     const p2 = { x: p0.x + (p3.x - p0.x) * 0.75, y: midY + (p3.y - midY) * 0.4 };
-                    const bx = Math.pow(1-t,3)*p0.x + 3*Math.pow(1-t,2)*t*p1.x + 3*(1-t)*t*t*p2.x + t*t*t*p3.x;
-                    const by = Math.pow(1-t,3)*p0.y + 3*Math.pow(1-t,2)*t*p1.y + 3*(1-t)*t*t*p2.y + t*t*t*p3.y;
-                    path.push({ x: bx, y: by });
+                    path.push({
+                        x: Math.pow(1-t,3)*p0.x + 3*Math.pow(1-t,2)*t*p1.x + 3*(1-t)*t*t*p2.x + t*t*t*p3.x,
+                        y: Math.pow(1-t,3)*p0.y + 3*Math.pow(1-t,2)*t*p1.y + 3*(1-t)*t*t*p2.y + t*t*t*p3.y
+                    });
                 }
             }
             path.push({ x: pts[pts.length-1].x, y: pts[pts.length-1].y });
@@ -146,21 +148,84 @@
         const path = buildPath();
         const totalPts = path.length;
 
-        function getMissilePos(prog) {
-            const idx = Math.floor(prog * (totalPts - 1));
-            const i = Math.min(idx, totalPts - 2);
-            const f = prog * (totalPts - 1) - i;
-            return {
-                x: path[i].x + (path[i+1].x - path[i].x) * f,
-                y: path[i].y + (path[i+1].y - path[i].y) * f,
-                angle: Math.atan2(path[i+1].y - path[i].y, path[i+1].x - path[i].x)
-            };
+        // ---- 粒子系统 ----
+        const particles = [];
+        const MAX_P = 600;
+
+        // 导弹本体粒子（聚集在一起模拟导弹形状）
+        function spawnMissile(x, y, angle) {
+            for (let i = 0; i < 12; i++) {
+                if (particles.length >= MAX_P) break;
+                const spread = 3;
+                const forward = -8 + i * 1.2;
+                const side = (Math.random() - 0.5) * spread;
+                const px = x + Math.sin(angle) * forward + Math.cos(angle) * side;
+                const py = y - Math.cos(angle) * forward + Math.sin(angle) * side;
+                particles.push({
+                    x: px, y: py,
+                    vx: (Math.random() - 0.5) * 0.3,
+                    vy: (Math.random() - 0.5) * 0.3,
+                    life: 1,
+                    decay: 0.02 + Math.random() * 0.02,
+                    size: 2 + Math.random() * 2.5,
+                    color: '#fff',
+                    glow: true
+                });
+            }
+        }
+
+        // 尾迹粒子
+        function spawnTrail(x, y, angle) {
+            for (let i = 0; i < 6; i++) {
+                if (particles.length >= MAX_P) particles.shift();
+                const backX = x - Math.sin(angle) * (5 + Math.random() * 8);
+                const backY = y + Math.cos(angle) * (5 + Math.random() * 8);
+                particles.push({
+                    x: backX + (Math.random() - 0.5) * 4,
+                    y: backY + (Math.random() - 0.5) * 4,
+                    vx: (Math.random() - 0.5) * 1.2,
+                    vy: -Math.random() * 1.5 - 0.5,
+                    life: 1,
+                    decay: 0.012 + Math.random() * 0.015,
+                    size: 1.5 + Math.random() * 3,
+                    color: Math.random() > 0.4 ? '#ff6b35' : '#ffaa44',
+                    glow: true
+                });
+            }
+        }
+
+        let prevIdx = -1;
+        let frameCount = 0;
+
+        function updateParticles() {
+            frameCount++;
+            const cur = Math.floor(progress * (totalPts - 1));
+            if (progress > 0 && progress < 1 && cur >= 0) {
+                const p = path[Math.min(cur, totalPts - 1)];
+                const next = path[Math.min(cur + 1, totalPts - 1)];
+                const angle = Math.atan2(next.y - p.y, next.x - p.x);
+                if (frameCount % 2 === 0) {
+                    spawnMissile(p.x, p.y, angle);
+                }
+                spawnTrail(p.x, p.y, angle);
+            }
+            prevIdx = cur;
+
+            for (const p of particles) {
+                p.x += p.vx; p.y += p.vy;
+                p.vy += 0.04;
+                p.vx *= 0.97;
+                p.life -= p.decay;
+            }
+            for (let i = particles.length - 1; i >= 0; i--) {
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
         }
 
         function drawScene() {
             ctx.clearRect(0, 0, W, H);
 
-            // 大气层渐变
+            // 大气层
             const atmo = ctx.createRadialGradient(earth.x, earth.y, earth.r, earth.x, earth.y, 300);
             atmo.addColorStop(0, 'rgba(0, 150, 255, 0.08)');
             atmo.addColorStop(0.5, 'rgba(0, 100, 200, 0.03)');
@@ -181,7 +246,6 @@
             ctx.lineWidth = 1;
             ctx.stroke();
 
-            // 大气层环
             ctx.beginPath();
             ctx.arc(earth.x, earth.y, earth.r + 15, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(0, 150, 255, 0.15)';
@@ -190,140 +254,106 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // ---- 已飞行轨迹（亮色） ----
+            // 轨迹（半透明虚线）
             const drawn = Math.floor(progress * totalPts);
             if (drawn > 1) {
                 ctx.beginPath();
                 ctx.moveTo(path[0].x, path[0].y);
-                for (let i = 1; i < drawn && i < totalPts; i++) {
-                    ctx.lineTo(path[i].x, path[i].y);
-                }
-                ctx.strokeStyle = '#ff6b35';
-                ctx.lineWidth = 2.5;
-                ctx.shadowColor = '#ff6b35';
-                ctx.shadowBlur = 12;
+                for (let i = 1; i < drawn && i < totalPts; i++) ctx.lineTo(path[i].x, path[i].y);
+                ctx.strokeStyle = 'rgba(255, 107, 53, 0.15)';
+                ctx.lineWidth = 1;
                 ctx.stroke();
-                ctx.shadowBlur = 0;
             }
-
-            // ---- 未飞行轨迹（暗色） ----
             if (drawn < totalPts - 1) {
                 ctx.beginPath();
                 ctx.moveTo(path[drawn].x, path[drawn].y);
-                for (let i = drawn + 1; i < totalPts; i++) {
-                    ctx.lineTo(path[i].x, path[i].y);
-                }
-                ctx.strokeStyle = 'rgba(255, 107, 53, 0.15)';
-                ctx.lineWidth = 1.5;
+                for (let i = drawn + 1; i < totalPts; i++) ctx.lineTo(path[i].x, path[i].y);
+                ctx.strokeStyle = 'rgba(255, 107, 53, 0.06)';
+                ctx.lineWidth = 0.5;
                 ctx.stroke();
             }
 
-            // 跳跃顶点标记
-            for (let i = 1; i < pts.length - 1; i++) {
-                const isPeak = pts[i].y < pts[i-1].y && pts[i].y < pts[i+1].y;
-                if (isPeak) {
-                    ctx.beginPath();
-                    ctx.arc(pts[i].x, pts[i].y, 4, 0, Math.PI * 2);
-                    ctx.fillStyle = '#00d4ff';
-                    ctx.shadowColor = '#00d4ff';
-                    ctx.shadowBlur = 15;
-                    ctx.fill();
-                    ctx.shadowBlur = 0;
+            // ---- 所有粒子（blend mode 叠加发光感） ----
+            for (const p of particles) {
+                const alpha = Math.max(0, p.life);
+                ctx.globalAlpha = alpha;
+                ctx.beginPath();
+                const r = p.size * (0.5 + alpha * 0.5);
+                ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                if (p.glow) {
+                    ctx.shadowColor = p.color;
+                    ctx.shadowBlur = 12 * alpha;
                 }
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+
+            // 跳跃顶点微弱标记
+            for (const pi of peakIndices) {
+                ctx.beginPath();
+                ctx.arc(pts[pi].x, pts[pi].y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 212, 255, 0.2)';
+                ctx.fill();
             }
 
-            // 发射点和命中点
+            // 发射/目标
             ctx.beginPath();
-            ctx.arc(pts[0].x, pts[0].y, 5, 0, Math.PI * 2);
+            ctx.arc(pts[0].x, pts[0].y, 4, 0, Math.PI * 2);
             ctx.fillStyle = '#ff4444';
             ctx.shadowColor = '#ff4444';
-            ctx.shadowBlur = 15;
+            ctx.shadowBlur = 12;
             ctx.fill();
             ctx.shadowBlur = 0;
 
             ctx.beginPath();
-            ctx.arc(pts[pts.length-1].x, pts[pts.length-1].y, 6, 0, Math.PI * 2);
+            ctx.arc(pts[pts.length-1].x, pts[pts.length-1].y, 5, 0, Math.PI * 2);
             ctx.fillStyle = '#ff4444';
             ctx.shadowColor = '#ff4444';
-            ctx.shadowBlur = 15;
+            ctx.shadowBlur = 12;
             ctx.fill();
             ctx.shadowBlur = 0;
 
-            // ---- 导弹 ----
-            if (progress > 0 && progress < 1) {
-                const m = getMissilePos(progress);
-                ctx.save();
-                ctx.translate(m.x, m.y);
-                ctx.rotate(m.angle + Math.PI / 2);
-
-                // 尾焰
-                ctx.beginPath();
-                ctx.moveTo(0, 10);
-                ctx.lineTo(-6, -6);
-                ctx.lineTo(6, -6);
-                ctx.closePath();
-                ctx.fillStyle = '#ff6b35';
-                ctx.shadowColor = '#ff6b35';
-                ctx.shadowBlur = 20;
-                ctx.fill();
-                ctx.shadowBlur = 0;
-
-                // 弹体
-                ctx.beginPath();
-                ctx.moveTo(0, -12);
-                ctx.lineTo(-5, 0);
-                ctx.lineTo(-3, 8);
-                ctx.lineTo(3, 8);
-                ctx.lineTo(5, 0);
-                ctx.closePath();
-                ctx.fillStyle = '#fff';
-                ctx.shadowColor = '#fff';
-                ctx.shadowBlur = 8;
-                ctx.fill();
-                ctx.shadowBlur = 0;
-
-                ctx.restore();
-            }
-
-            // 标签
             ctx.font = '12px sans-serif';
             ctx.fillStyle = '#889';
             ctx.fillText('🌍 发射点', pts[0].x - 30, pts[0].y + 25);
             ctx.fillText('🎯 目标', pts[pts.length-1].x - 20, pts[pts.length-1].y + 25);
-            ctx.fillStyle = '#667';
-            ctx.font = '11px sans-serif';
-            ctx.fillText('⤴ 拉起', 345, 145);
-            ctx.fillText('⤴ 跳跃滑翔', 490, 110);
-            ctx.fillText('⤴ 再入突防', 680, 100);
         }
 
         function animate() {
             if (!isPlaying) return;
-            progress += 0.003;
+            progress += 0.0025;
             if (progress >= 1) {
                 progress = 1;
                 isPlaying = false;
                 document.getElementById('btnPlay').textContent = '▶ 播放';
             }
             document.getElementById('progress').textContent = `飞行进度：${Math.round(progress * 100)}%`;
+            updateParticles();
             drawScene();
             if (isPlaying) animId = requestAnimationFrame(animate);
         }
 
-        // 控制
         document.getElementById('btnPlay').addEventListener('click', () => {
-            if (progress >= 1) { progress = 0; }
+            if (progress >= 1) { reset(); }
             isPlaying = !isPlaying;
             document.getElementById('btnPlay').textContent = isPlaying ? '⏸ 暂停' : '▶ 播放';
             if (isPlaying) animate();
         });
-        document.getElementById('btnReset').addEventListener('click', () => {
+
+        function reset() {
             isPlaying = false;
             document.getElementById('btnPlay').textContent = '▶ 播放';
             progress = 0;
+            prevIdx = -1;
+            particles.length = 0;
+            frameCount = 0;
             document.getElementById('progress').textContent = '飞行进度：0%';
             drawScene();
-        });
+        }
+
+        document.getElementById('btnReset').addEventListener('click', reset);
 
         drawScene();
     </script>
