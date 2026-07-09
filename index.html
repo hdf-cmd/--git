@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>钱学森弹道 - 动画演示</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0e17;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', sans-serif;
+            color: #fff;
+        }
+        h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #00d4ff, #ff6b35);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle {
+            color: #8899aa;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        canvas {
+            border: 1px solid #1a2a3a;
+            border-radius: 12px;
+            background: #0d1520;
+            box-shadow: 0 0 40px rgba(0, 100, 200, 0.15);
+        }
+        .info {
+            margin-top: 16px;
+            color: #667;
+            font-size: 13px;
+            text-align: center;
+            max-width: 600px;
+            line-height: 1.6;
+        }
+        .info span { color: #00d4ff; }
+    </style>
+</head>
+<body>
+    <h1>🚀 钱学森弹道 · 助推-滑翔轨迹</h1>
+    <p class="subtitle">在大气层边缘跳跃滑翔 · 打水漂式机动</p>
+    <canvas id="canvas" width="900" height="500"></canvas>
+    <div class="info">
+        钱学森弹道（助推-滑翔弹道）：导弹在 <span>大气层边缘</span> 多次拉起-下压，
+        形成难以预测的跳跃轨迹，突破传统反导拦截系统。
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const W = 900, H = 500;
+
+        // 地球
+        const earth = { x: 80, y: 380, r: 60 };
+
+        // 弹道控制点（钱学森弹道：多次跳跃）
+        const points = [
+            { x: 140, y: 340 },  // 发射
+            { x: 220, y: 200 },  // 第一次拉起
+            { x: 310, y: 280 },  // 下压
+            { x: 400, y: 170 },  // 第二次拉起
+            { x: 490, y: 260 },  // 下压
+            { x: 560, y: 140 },  // 第三次拉起
+            { x: 640, y: 230 },  // 下压
+            { x: 720, y: 120 },  // 最后一次拉起
+            { x: 820, y: 180 },  // 俯冲
+            { x: 870, y: 340 },  // 命中
+        ];
+
+        function drawScene() {
+            ctx.clearRect(0, 0, W, H);
+
+            // 大气层渐变
+            const atmo = ctx.createRadialGradient(earth.x, earth.y, earth.r, earth.x, earth.y, 300);
+            atmo.addColorStop(0, 'rgba(0, 150, 255, 0.08)');
+            atmo.addColorStop(0.5, 'rgba(0, 100, 200, 0.03)');
+            atmo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = atmo;
+            ctx.fillRect(0, 0, W, H);
+
+            // 地球
+            const grad = ctx.createRadialGradient(earth.x - 15, earth.y - 15, 10, earth.x, earth.y, earth.r);
+            grad.addColorStop(0, '#1a5276');
+            grad.addColorStop(0.6, '#0e2f4a');
+            grad.addColorStop(1, '#091a2a');
+            ctx.beginPath();
+            ctx.arc(earth.x, earth.y, earth.r, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.strokeStyle = '#2a5a7a';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // 大气层环
+            ctx.beginPath();
+            ctx.arc(earth.x, earth.y, earth.r + 15, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(0, 150, 255, 0.15)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 弹道轨迹线
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                const cx = (points[i - 1].x + points[i].x) / 2;
+                const cy = (points[i - 1].y + points[i].y) / 2;
+                ctx.quadraticCurveTo(
+                    (points[i - 1].x + cx) / 2,
+                    Math.min(points[i - 1].y, points[i].y) - 30,
+                    cx, cy
+                );
+                ctx.quadraticCurveTo(
+                    (cx + points[i].x) / 2,
+                    Math.min(points[i].y, points[i - 1].y) - 30,
+                    points[i].x, points[i].y
+                );
+            }
+            ctx.strokeStyle = '#ff6b35';
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = '#ff6b35';
+            ctx.shadowBlur = 10;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // 跳跃点标记
+            for (let i = 1; i < points.length - 1; i++) {
+                const isPeak = points[i].y < points[i - 1].y && points[i].y < points[i + 1].y;
+                if (isPeak) {
+                    ctx.beginPath();
+                    ctx.arc(points[i].x, points[i].y, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = '#00d4ff';
+                    ctx.shadowColor = '#00d4ff';
+                    ctx.shadowBlur = 15;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+
+            // 发射点和命中点
+            ctx.beginPath();
+            ctx.arc(points[0].x, points[0].y, 5, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff4444';
+            ctx.shadowColor = '#ff4444';
+            ctx.shadowBlur = 15;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            ctx.beginPath();
+            ctx.arc(points[points.length - 1].x, points[points.length - 1].y, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff4444';
+            ctx.shadowColor = '#ff4444';
+            ctx.shadowBlur = 15;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // 标签
+            ctx.font = '12px sans-serif';
+            ctx.fillStyle = '#889';
+            ctx.fillText('🌍 发射点', points[0].x - 30, points[0].y + 25);
+            ctx.fillText('🎯 目标', points[points.length - 1].x - 20, points[points.length - 1].y + 25);
+            ctx.fillStyle = '#667';
+            ctx.font = '11px sans-serif';
+            ctx.fillText('⤴ 拉起', 350, 155);
+            ctx.fillText('⤴ 滑翔跳跃', 500, 125);
+        }
+
+        drawScene();
+    </script>
+</body>
+</html>
