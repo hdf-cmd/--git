@@ -85,6 +85,12 @@
         <button id="btnPlay">▶ 播放</button>
         <button id="btnReset">⟲ 重置</button>
         <span class="progress" id="progress">飞行进度：0%</span>
+        <label style="color:#889;font-size:13px;display:flex;align-items:center;gap:6px;">
+            速度
+            <input type="range" id="speedSlider" min="0.25" max="3" step="0.25" value="1"
+                   style="width:80px;accent-color:#ff6b35;">
+            <span id="speedDisplay" style="min-width:32px;">1x</span>
+        </label>
     </div>
     <canvas id="canvas" width="900" height="500"></canvas>
     <div class="legend">
@@ -104,6 +110,7 @@
         let progress = 0;
         let animId = null;
         let isPlaying = false;
+        let speed = 1;
 
         const earth = { x: 80, y: 380, r: 60 };
 
@@ -382,7 +389,7 @@
 
         function animate() {
             if (!isPlaying) return;
-            progress += 0.0025;
+            progress += 0.0025 * speed;
             if (progress >= 1) {
                 progress = 1;
                 isPlaying = false;
@@ -414,6 +421,14 @@
         }
 
         document.getElementById('btnReset').addEventListener('click', reset);
+
+        // 速度滑块
+        const slider = document.getElementById('speedSlider');
+        const disp = document.getElementById('speedDisplay');
+        slider.addEventListener('input', () => {
+            speed = parseFloat(slider.value);
+            disp.textContent = speed + 'x';
+        });
 
         drawScene();
     </script>
