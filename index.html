@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>钱学森弹道 - 粒子特效</title>
+    <title>钱学森弹道 - 动画演示</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -79,8 +79,8 @@
     </style>
 </head>
 <body>
-    <h1>🚀 钱学森弹道 · 粒子特效</h1>
-    <p class="subtitle">粒子系统模拟导弹在大气层边缘跳跃滑翔</p>
+    <h1>🚀 钱学森弹道 · 助推-滑翔轨迹</h1>
+    <p class="subtitle">在大气层边缘跳跃滑翔 · 打水漂式机动</p>
     <div class="controls">
         <button id="btnPlay">▶ 播放</button>
         <button id="btnReset">⟲ 重置</button>
@@ -88,8 +88,9 @@
     </div>
     <canvas id="canvas" width="900" height="500"></canvas>
     <div class="legend">
-        <span class="legend-item"><span class="legend-dot" style="background:#ff6b35;box-shadow:0 0 6px #ff6b35;"></span> 粒子轨迹</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#00d4ff;box-shadow:0 0 6px #00d4ff;"></span> 爆炸跳跃点</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#ff6b35;box-shadow:0 0 6px #ff6b35;"></span> 弹道轨迹</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#00d4ff;box-shadow:0 0 6px #00d4ff;"></span> 跳跃顶点</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#fff;box-shadow:0 0 8px #fff;"></span> 导弹位置</span>
     </div>
     <div class="info">
         钱学森弹道（助推-滑翔弹道）：导弹在 <span>大气层边缘</span> 多次拉起-下压，
@@ -149,72 +150,71 @@
 
         // ---- 粒子系统 ----
         const particles = [];
-        const MAX_P = 400;
+        const MAX_P = 600;
 
-        function spawnTrail(x, y) {
-            for (let i = 0; i < 4; i++) {
-                if (particles.length >= MAX_P) particles.shift();
+        // 导弹本体粒子（聚集在一起模拟导弹形状）
+        function spawnMissile(x, y, angle) {
+            for (let i = 0; i < 12; i++) {
+                if (particles.length >= MAX_P) break;
+                const spread = 3;
+                const forward = -8 + i * 1.2;
+                const side = (Math.random() - 0.5) * spread;
+                const px = x + Math.sin(angle) * forward + Math.cos(angle) * side;
+                const py = y - Math.cos(angle) * forward + Math.sin(angle) * side;
                 particles.push({
-                    x, y,
-                    vx: (Math.random() - 0.5) * 1.5,
-                    vy: -Math.random() * 2 - 0.5,
+                    x: px, y: py,
+                    vx: (Math.random() - 0.5) * 0.3,
+                    vy: (Math.random() - 0.5) * 0.3,
                     life: 1,
-                    decay: 0.01 + Math.random() * 0.015,
-                    size: 2 + Math.random() * 3,
-                    color: Math.random() > 0.5 ? '#ff6b35' : '#ffaa44'
+                    decay: 0.02 + Math.random() * 0.02,
+                    size: 2 + Math.random() * 2.5,
+                    color: '#fff',
+                    glow: true
                 });
             }
         }
 
-        function spawnBurst(x, y) {
-            for (let i = 0; i < 50; i++) {
+        // 尾迹粒子
+        function spawnTrail(x, y, angle) {
+            for (let i = 0; i < 6; i++) {
                 if (particles.length >= MAX_P) particles.shift();
-                const angle = Math.random() * Math.PI * 2;
-                const speed = 2 + Math.random() * 6;
+                const backX = x - Math.sin(angle) * (5 + Math.random() * 8);
+                const backY = y + Math.cos(angle) * (5 + Math.random() * 8);
                 particles.push({
-                    x, y,
-                    vx: Math.cos(angle) * speed,
-                    vy: Math.sin(angle) * speed - 2,
+                    x: backX + (Math.random() - 0.5) * 4,
+                    y: backY + (Math.random() - 0.5) * 4,
+                    vx: (Math.random() - 0.5) * 1.2,
+                    vy: -Math.random() * 1.5 - 0.5,
                     life: 1,
-                    decay: 0.005 + Math.random() * 0.01,
-                    size: 2 + Math.random() * 5,
-                    color: '#00d4ff'
+                    decay: 0.012 + Math.random() * 0.015,
+                    size: 1.5 + Math.random() * 3,
+                    color: Math.random() > 0.4 ? '#ff6b35' : '#ffaa44',
+                    glow: true
                 });
             }
-        }
-
-        function getMissilePos(prog) {
-            const idx = Math.floor(prog * (totalPts - 1));
-            const i = Math.min(idx, totalPts - 2);
-            const f = prog * (totalPts - 1) - i;
-            return {
-                x: path[i].x + (path[i+1].x - path[i].x) * f,
-                y: path[i].y + (path[i+1].y - path[i].y) * f
-            };
         }
 
         let prevIdx = -1;
-        let triggered = new Set();
+        let frameCount = 0;
 
         function updateParticles() {
+            frameCount++;
             const cur = Math.floor(progress * (totalPts - 1));
-            if (cur > prevIdx && cur < totalPts - 1) {
+            if (progress > 0 && progress < 1 && cur >= 0) {
                 const p = path[Math.min(cur, totalPts - 1)];
-                spawnTrail(p.x, p.y);
-            }
-            for (const pi of peakIndices) {
-                const segIdx = pi * 200;
-                if (cur >= segIdx && !triggered.has(pi)) {
-                    triggered.add(pi);
-                    spawnBurst(pts[pi].x, pts[pi].y);
+                const next = path[Math.min(cur + 1, totalPts - 1)];
+                const angle = Math.atan2(next.y - p.y, next.x - p.x);
+                if (frameCount % 2 === 0) {
+                    spawnMissile(p.x, p.y, angle);
                 }
+                spawnTrail(p.x, p.y, angle);
             }
             prevIdx = cur;
 
             for (const p of particles) {
                 p.x += p.vx; p.y += p.vy;
-                p.vy += 0.05;
-                p.vx *= 0.98;
+                p.vy += 0.04;
+                p.vx *= 0.97;
                 p.life -= p.decay;
             }
             for (let i = particles.length - 1; i >= 0; i--) {
@@ -225,6 +225,7 @@
         function drawScene() {
             ctx.clearRect(0, 0, W, H);
 
+            // 大气层
             const atmo = ctx.createRadialGradient(earth.x, earth.y, earth.r, earth.x, earth.y, 300);
             atmo.addColorStop(0, 'rgba(0, 150, 255, 0.08)');
             atmo.addColorStop(0.5, 'rgba(0, 100, 200, 0.03)');
@@ -232,6 +233,7 @@
             ctx.fillStyle = atmo;
             ctx.fillRect(0, 0, W, H);
 
+            // 地球
             const grad = ctx.createRadialGradient(earth.x - 15, earth.y - 15, 10, earth.x, earth.y, earth.r);
             grad.addColorStop(0, '#1a5276');
             grad.addColorStop(0.6, '#0e2f4a');
@@ -252,57 +254,64 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
+            // 轨迹（半透明虚线）
             const drawn = Math.floor(progress * totalPts);
             if (drawn > 1) {
                 ctx.beginPath();
                 ctx.moveTo(path[0].x, path[0].y);
                 for (let i = 1; i < drawn && i < totalPts; i++) ctx.lineTo(path[i].x, path[i].y);
-                ctx.strokeStyle = 'rgba(255, 107, 53, 0.2)';
-                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = 'rgba(255, 107, 53, 0.15)';
+                ctx.lineWidth = 1;
                 ctx.stroke();
             }
             if (drawn < totalPts - 1) {
                 ctx.beginPath();
                 ctx.moveTo(path[drawn].x, path[drawn].y);
                 for (let i = drawn + 1; i < totalPts; i++) ctx.lineTo(path[i].x, path[i].y);
-                ctx.strokeStyle = 'rgba(255, 107, 53, 0.08)';
-                ctx.lineWidth = 1;
+                ctx.strokeStyle = 'rgba(255, 107, 53, 0.06)';
+                ctx.lineWidth = 0.5;
                 ctx.stroke();
             }
 
-            // 粒子
+            // ---- 所有粒子（blend mode 叠加发光感） ----
             for (const p of particles) {
-                ctx.globalAlpha = Math.max(0, p.life);
+                const alpha = Math.max(0, p.life);
+                ctx.globalAlpha = alpha;
                 ctx.beginPath();
-                ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                const r = p.size * (0.5 + alpha * 0.5);
+                ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
                 ctx.fillStyle = p.color;
-                ctx.shadowColor = p.color;
-                ctx.shadowBlur = 10;
+                if (p.glow) {
+                    ctx.shadowColor = p.color;
+                    ctx.shadowBlur = 12 * alpha;
+                }
                 ctx.fill();
             }
             ctx.globalAlpha = 1;
             ctx.shadowBlur = 0;
 
+            // 跳跃顶点微弱标记
             for (const pi of peakIndices) {
                 ctx.beginPath();
-                ctx.arc(pts[pi].x, pts[pi].y, 3, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(0, 212, 255, 0.3)';
+                ctx.arc(pts[pi].x, pts[pi].y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 212, 255, 0.2)';
                 ctx.fill();
             }
 
+            // 发射/目标
             ctx.beginPath();
-            ctx.arc(pts[0].x, pts[0].y, 5, 0, Math.PI * 2);
+            ctx.arc(pts[0].x, pts[0].y, 4, 0, Math.PI * 2);
             ctx.fillStyle = '#ff4444';
             ctx.shadowColor = '#ff4444';
-            ctx.shadowBlur = 15;
+            ctx.shadowBlur = 12;
             ctx.fill();
             ctx.shadowBlur = 0;
 
             ctx.beginPath();
-            ctx.arc(pts[pts.length-1].x, pts[pts.length-1].y, 6, 0, Math.PI * 2);
+            ctx.arc(pts[pts.length-1].x, pts[pts.length-1].y, 5, 0, Math.PI * 2);
             ctx.fillStyle = '#ff4444';
             ctx.shadowColor = '#ff4444';
-            ctx.shadowBlur = 15;
+            ctx.shadowBlur = 12;
             ctx.fill();
             ctx.shadowBlur = 0;
 
@@ -314,12 +323,11 @@
 
         function animate() {
             if (!isPlaying) return;
-            progress += 0.003;
+            progress += 0.0025;
             if (progress >= 1) {
                 progress = 1;
                 isPlaying = false;
                 document.getElementById('btnPlay').textContent = '▶ 播放';
-                spawnBurst(pts[pts.length-1].x, pts[pts.length-1].y);
             }
             document.getElementById('progress').textContent = `飞行进度：${Math.round(progress * 100)}%`;
             updateParticles();
@@ -339,8 +347,8 @@
             document.getElementById('btnPlay').textContent = '▶ 播放';
             progress = 0;
             prevIdx = -1;
-            triggered = new Set();
             particles.length = 0;
+            frameCount = 0;
             document.getElementById('progress').textContent = '飞行进度：0%';
             drawScene();
         }
