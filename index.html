@@ -319,6 +319,13 @@
             ctx.fillStyle = '#889';
             ctx.fillText('🌍 发射点', pts[0].x - 30, pts[0].y + 25);
             ctx.fillText('🎯 目标', pts[pts.length-1].x - 20, pts[pts.length-1].y + 25);
+
+            // 左下角签名
+            ctx.font = '14px "Microsoft YaHei", sans-serif';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('黄栋斐', 15, H - 10);
         }
 
         function animate() {
