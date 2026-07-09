@@ -197,6 +197,36 @@
         let prevIdx = -1;
         let frameCount = 0;
 
+        // ---- 右下角粒子签名 ----
+        const sigParticles = [];
+        function spawnSigParticle() {
+            const bx = 750, by = 465;
+            for (let i = 0; i < 2; i++) {
+                sigParticles.push({
+                    x: bx + (Math.random() - 0.5) * 130,
+                    y: by + (Math.random() - 0.5) * 10,
+                    vx: (Math.random() - 0.5) * 0.3,
+                    vy: -Math.random() * 0.6 - 0.2,
+                    life: 1,
+                    decay: 0.008 + Math.random() * 0.008,
+                    size: 1 + Math.random() * 2.5,
+                    color: Math.random() > 0.5 ? '#00d4ff' : '#ff6b35'
+                });
+            }
+        }
+        function updateSigParticles() {
+            if (frameCount % 3 === 0) spawnSigParticle();
+            for (const p of sigParticles) {
+                p.x += p.vx; p.y += p.vy;
+                p.vy -= 0.003;
+                p.vx += (Math.random() - 0.5) * 0.05;
+                p.life -= p.decay;
+            }
+            for (let i = sigParticles.length - 1; i >= 0; i--) {
+                if (sigParticles[i].life <= 0) sigParticles.splice(i, 1);
+            }
+        }
+
         function updateParticles() {
             frameCount++;
             const cur = Math.floor(progress * (totalPts - 1));
@@ -319,6 +349,28 @@
             ctx.fillStyle = '#889';
             ctx.fillText('🌍 发射点', pts[0].x - 30, pts[0].y + 25);
             ctx.fillText('🎯 目标', pts[pts.length-1].x - 20, pts[pts.length-1].y + 25);
+
+            // ---- 右下角粒子签名 ----
+            ctx.font = 'bold 22px "Microsoft YaHei"';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'bottom';
+            ctx.shadowColor = '#00d4ff';
+            ctx.shadowBlur = 20;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.fillText('黄栋斐', W - 20, H - 15);
+            ctx.shadowBlur = 0;
+
+            for (const p of sigParticles) {
+                ctx.globalAlpha = Math.max(0, p.life * 0.7);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 8;
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
         }
 
         function animate() {
@@ -331,6 +383,7 @@
             }
             document.getElementById('progress').textContent = `飞行进度：${Math.round(progress * 100)}%`;
             updateParticles();
+            updateSigParticles();
             drawScene();
             if (isPlaying) animId = requestAnimationFrame(animate);
         }
