@@ -319,6 +319,23 @@
             ctx.fillStyle = '#889';
             ctx.fillText('🌍 发射点', pts[0].x - 30, pts[0].y + 25);
             ctx.fillText('🎯 目标', pts[pts.length-1].x - 20, pts[pts.length-1].y + 25);
+
+            // 区域标签
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(26, 82, 118, 0.6)';
+            ctx.fillText('🌍 地球', earth.x, earth.y);
+            ctx.fillStyle = 'rgba(0, 150, 255, 0.25)';
+            ctx.fillText('☁ 大气层', earth.x, earth.y - earth.r - 30);
+            ctx.fillStyle = 'rgba(255, 107, 53, 0.35)';
+            ctx.fillText('🚀 助推段', 180, 260);
+            ctx.fillText('⤵ 跳跃滑翔段', 450, 210);
+            ctx.fillText('💥 再入段', 750, 160);
+            ctx.fillStyle = 'rgba(0, 212, 255, 0.3)';
+            for (const pi of peakIndices) {
+                ctx.fillText('⬆ 跳跃顶点', pts[pi].x, pts[pi].y + 20);
+            }
         }
 
         function animate() {
